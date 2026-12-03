@@ -1,5 +1,7 @@
 # Smart Canteen Tracker
 
+🚀 **Live Demo:** [Open Smart Canteen Tracker](https://smart-canteen-tracker-gkdzbzhvjjxoyqucsxqnmy.streamlit.app/)
+
 A beginner Python project to calculate canteen sales and leftover food.
 
 ## Current Features
@@ -34,8 +36,7 @@ A beginner Python project to calculate canteen sales and leftover food.
 - View overall sales, sold quantity, leftovers and record count
 
 ## Validation
-Manually checked record persistence, food search, edit/delete
-cancellation, daily reporting, daily CSV export and JSON backup download.
+Manually checked record persistence, food search, edit/delete cancellation, daily reporting, daily CSV export and JSON backup download.
 
 ## Limitations
 - Designed for local use by one operator.
@@ -47,26 +48,25 @@ cancellation, daily reporting, daily CSV export and JSON backup download.
 Requires Python 3.
 
 ```bash
-python app.py
+streamlit run web_app.py
 ```
 
 ## Example
-Price: Rs. 10
-Prepared: 7
-Sold: 3
-Leftover: 4
+Price: Rs. 10  
+Prepared: 7  
+Sold: 3  
+Leftover: 4  
 Total sales: Rs. 30.00
 
 ## Current Limitations
-- - Runs locally; online deployment is pending
-- Records are stored locally; no automatic cloud backup
-- Total sales includes all saved records
+- Records are stored locally; no automatic cloud backup.
+- Total sales includes all saved records.
 
 ## Future Improvements
 - Move local JSON storage to SQLite.
 - Add ingredient costs and profit calculations.
 - Test demand estimates using more daily sales data.
-- Add authentication and persistent storage before online deployment.
+- Add authentication and persistent cloud storage.
 
 ## Author
 Sanket
@@ -85,6 +85,7 @@ Start the app:
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run web_app.py
 ```
+
 ## Video Demo
 
 [Watch the Smart Canteen Tracker demo on LinkedIn](https://lnkd.in/p/dPfGqaBF)
@@ -99,4 +100,3 @@ Start the app:
 
 ### Demand Estimation
 ![Demand Estimation](screenshots/demand.png)
-

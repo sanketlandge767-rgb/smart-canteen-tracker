@@ -1,844 +1,923 @@
+
+import streamlit as st
+import pandas as pd
 import json
 import csv
 import io
-import math
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 
-import streamlit as st
+# =========================================================
+# PAGE CONFIGURATION
+# =========================================================
 
 st.set_page_config(
     page_title="Smart Canteen Tracker",
     page_icon="🍽️",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-data_file = Path(__file__).parent / "records.json"
+DATA_FILE = Path(__file__).parent / "records.json"
 
+# =========================================================
+# CUSTOM DESIGN / CSS
+# =========================================================
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
+}
+
+.stApp {
+    background:
+        radial-gradient(circle at 10% 0%, rgba(91, 76, 210, 0.17), transparent 28%),
+        radial-gradient(circle at 95% 15%, rgba(34, 130, 180, 0.12), transparent 25%),
+        #0b1020;
+    color: #f1f5f9;
+}
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+[data-testid="stSidebar"] {
+    background: #10172a;
+    border-right: 1px solid rgba(255,255,255,0.08);
+}
+
+[data-testid="stSidebar"] * {
+    color: #e2e8f0;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1450px;
+}
+
+.hero {
+    background: linear-gradient(120deg, #191f3c, #25204b 55%, #172d48);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 22px;
+    padding: 30px;
+    margin-bottom: 25px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.20);
+}
+
+.hero-tag {
+    color: #a5b4fc;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.hero h1 {
+    color: white;
+    font-size: clamp(26px, 4vw, 38px);
+    font-weight: 800;
+    margin: 10px 0 5px 0;
+}
+
+.hero p {
+    color: #cbd5e1;
+    font-size: 14px;
+    margin-bottom: 0;
+}
+
+.metric-card {
+    background: linear-gradient(145deg, #1a2440, #151c32);
+    border: 1px solid rgba(148,163,184,0.16);
+    border-radius: 17px;
+    padding: 21px;
+    min-height: 125px;
+    transition: 0.2s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(167,139,250,0.55);
+}
+
+.metric-label {
+    color: #aab6cc;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.metric-value {
+    color: #ffffff;
+    font-size: 27px;
+    font-weight: 800;
+    margin-top: 10px;
+}
+
+.metric-icon {
+    font-size: 23px;
+    margin-bottom: 8px;
+}
+
+.section-heading {
+    color: #f8fafc;
+    font-size: 21px;
+    font-weight: 800;
+    margin: 22px 0 12px 0;
+}
+
+div[data-testid="stForm"] {
+    background: rgba(24, 34, 58, 0.78);
+    border: 1px solid rgba(148,163,184,0.15);
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+    background: #121a2e;
+    padding: 8px;
+    border-radius: 13px;
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: #aebbd0;
+    border-radius: 9px;
+    padding: 10px 18px;
+    font-weight: 700;
+}
+
+.stTabs [aria-selected="true"] {
+    background: #5545b8 !important;
+    color: white !important;
+}
+
+.stButton > button,
+.stDownloadButton > button,
+button[kind="primary"] {
+    background: linear-gradient(100deg, #6555d9, #8b5cf6);
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    font-weight: 700;
+    min-height: 42px;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+    border: 0;
+    color: white;
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+}
+
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stSelectbox div[data-baseweb="select"],
+.stTextArea textarea {
+    background: #111a2d;
+    color: white;
+    border-radius: 9px;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid rgba(148,163,184,0.18);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.stAlert {
+    border-radius: 12px;
+}
+
+hr {
+    border-color: rgba(148,163,184,0.15);
+}
+
+.small-note {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.sidebar-brand {
+    background: linear-gradient(135deg, #30276d, #1d3c5b);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 18px;
+    border-radius: 15px;
+    margin-bottom: 18px;
+}
+
+.sidebar-brand h3 {
+    color: white;
+    margin: 5px 0;
+}
+
+.sidebar-brand p {
+    color: #cbd5e1;
+    font-size: 12px;
+    margin: 0;
+}
+
+@media (max-width: 700px) {
+    .hero {
+        padding: 20px;
+    }
+    .metric-value {
+        font-size: 22px;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+# =========================================================
+# DATA MANAGEMENT
+# =========================================================
 
 def validate_records(items):
     if not isinstance(items, list):
-        raise ValueError("Records must be a list.")
+        raise ValueError("Backup must contain a list of records.")
 
-    for record in items:
-        if not isinstance(record, dict):
-            raise ValueError("Each record must be an object.")
+    required = ["date", "food", "price", "prepared", "sold"]
 
-        food = record.get("food")
-        if not isinstance(food, str) or not food.strip():
-            raise ValueError("Each record needs a food name.")
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid record format.")
 
-        for field in ["sold", "leftover"]:
-            value = record.get(field)
-            if type(value) is not int or value < 0:
-                raise ValueError(
-                    f"{field} must be a non-negative whole number."
-                )
+        for key in required:
+            if key not in item:
+                raise ValueError(f"Missing field: {key}")
 
-        sales = record.get("sales")
-        if (
-            type(sales) not in (int, float)
-            or not 0 <= sales < float("inf")
-        ):
-            raise ValueError("Sales must be a valid non-negative number.")
+        if not str(item["food"]).strip():
+            raise ValueError("Food name cannot be empty.")
 
-        if "prepared" in record:
-            if (
-                type(record["prepared"]) is not int
-                or record["prepared"]
-                != record["sold"] + record["leftover"]
-            ):
-                raise ValueError("Prepared quantity is inconsistent.")
+        if float(item["price"]) < 0:
+            raise ValueError("Price cannot be negative.")
 
-        if "price" in record:
-            price_value = record["price"]
-            if (
-                type(price_value) not in (int, float)
-                or not 0 <= price_value < float("inf")
-            ):
-                raise ValueError("Price must be a valid non-negative number.")
+        if int(item["prepared"]) < 0 or int(item["sold"]) < 0:
+            raise ValueError("Quantity cannot be negative.")
 
-            if abs(price_value * record["sold"] - sales) > 0.01:
-                raise ValueError("Price and sales do not match.")
+        if int(item["sold"]) > int(item["prepared"]):
+            raise ValueError("Sold quantity cannot exceed prepared quantity.")
 
-        if "date" in record:
-            record_date = record["date"]
-
-            if not isinstance(record_date, str):
-                raise ValueError("Date must be text.")
-
-            if date.fromisoformat(record_date).isoformat() != record_date:
-                raise ValueError("Date must use YYYY-MM-DD.")
+    return items
 
 
 def load_records():
-    if not data_file.exists():
+    if not DATA_FILE.exists():
         return []
 
     try:
-        with data_file.open("r", encoding="utf-8") as file:
-            items = json.load(file)
-
-        validate_records(items)
-        return items
-
-    except (ValueError, OSError, OverflowError) as error:
+        with open(DATA_FILE, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        return validate_records(data)
+    except Exception as error:
         st.error(f"Could not load records: {error}")
-        st.stop()
+        return []
 
 
 def save_records(items):
-    validate_records(items)
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        json.dump(items, file, indent=4, ensure_ascii=False)
 
-    with data_file.open("w", encoding="utf-8") as file:
-        json.dump(items, file, indent=4, allow_nan=False)
+
+def make_record(record_date, food, price, prepared, sold):
+    return {
+        "date": record_date.isoformat(),
+        "food": food.strip(),
+        "price": float(price),
+        "prepared": int(prepared),
+        "sold": int(sold)
+    }
+
+
+def get_sales(record):
+    return float(record["price"]) * int(record["sold"])
+
+
+def get_leftover(record):
+    return int(record["prepared"]) - int(record["sold"])
+
+
+def to_dataframe(items):
+    rows = []
+
+    for record in items:
+        rows.append({
+            "Date": record["date"],
+            "Food": record["food"],
+            "Price": float(record["price"]),
+            "Prepared": int(record["prepared"]),
+            "Sold": int(record["sold"]),
+            "Leftover": get_leftover(record),
+            "Revenue": get_sales(record)
+        })
+
+    return pd.DataFrame(rows)
 
 
 def create_csv(items):
-    buffer = io.StringIO()
+    output = io.StringIO()
+    writer = csv.writer(output)
 
-    fields = [
-        "date", "food", "price", "prepared",
-        "sold", "leftover", "sales"
-    ]
-
-    writer = csv.DictWriter(buffer, fieldnames=fields)
-    writer.writeheader()
+    writer.writerow([
+        "Date", "Food", "Price", "Prepared",
+        "Sold", "Leftover", "Revenue"
+    ])
 
     for record in items:
-        writer.writerow({
-            "date": record.get("date", ""),
-            "food": record["food"],
-            "price": record.get("price", ""),
-            "prepared": record.get(
-                "prepared", record["sold"] + record["leftover"]
-            ),
-            "sold": record["sold"],
-            "leftover": record["leftover"],
-            "sales": f"{record['sales']:.2f}"
-        })
+        writer.writerow([
+            record["date"],
+            record["food"],
+            record["price"],
+            record["prepared"],
+            record["sold"],
+            get_leftover(record),
+            get_sales(record)
+        ])
 
-    return buffer.getvalue().encode("utf-8-sig")
+    return output.getvalue().encode("utf-8")
 
 
-def make_record(food, price, prepared, sold, record_date=None):
-    record = {
-        "food": food.strip(),
-        "price": price,
-        "prepared": prepared,
-        "sold": sold,
-        "leftover": prepared - sold,
-        "sales": price * sold
-    }
+# =========================================================
+# SESSION STATE
+# =========================================================
 
-    if record_date is not None:
-        record["date"] = record_date
+if "records" not in st.session_state:
+    st.session_state.records = load_records()
 
-    return record
+if "editing_index" not in st.session_state:
+    st.session_state.editing_index = None
 
+if "delete_index" not in st.session_state:
+    st.session_state.delete_index = None
 
-def reset_actions():
-    st.session_state.pending_delete = None
-    st.session_state.edit_index = None
+records = st.session_state.records
 
 
-st.title("🍽️ Smart Canteen Tracker")
-st.caption("Created by Sanket")
+# =========================================================
+# SIDEBAR
+# =========================================================
 
-records = load_records()
+with st.sidebar:
+    st.markdown("""
+    <div class="sidebar-brand">
+        <div style="font-size:28px;">🍽️</div>
+        <h3>Smart Canteen</h3>
+        <p>Food & Sales Management System</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-for name, default in [
-    ("pending_delete", None),
-    ("edit_index", None),
-    ("edit_version", 0)
-]:
-    if name not in st.session_state:
-        st.session_state[name] = default
+    st.markdown("### 📌 Project Information")
+    st.write("**Developer:** Sanket")
+    st.write("**Technology:** Python + Streamlit")
+    st.write("**Storage:** JSON")
 
-if "message" in st.session_state:
-    st.success(st.session_state.pop("message"))
+    st.divider()
 
-# Overall dashboard
-total_revenue = sum(record["sales"] for record in records)
-total_sold = sum(record["sold"] for record in records)
-total_leftover = sum(record["leftover"] for record in records)
-
-sales_card, sold_card, leftover_card, records_card = st.columns(4)
-
-sales_card.metric("Total sales", f"Rs. {total_revenue:.2f}")
-sold_card.metric("Quantity sold", total_sold)
-leftover_card.metric("Leftover quantity", total_leftover)
-records_card.metric("Saved records", len(records))
-
-st.caption(
-    "Totals across all saved records, including undated records."
-)
-st.divider()
-
-records_tab, reports_tab, demand_tab, backup_tab = st.tabs(
-    ["Records", "Reports", "Demand", "Backup"]
-)
-
-# RECORDS TAB
-with records_tab:
-    st.subheader("Add Food Record")
-
-    with st.form("food_entry"):
-        entry_date = st.date_input(
-            "Record date",
-            value=date.today(),
-            max_value=date.today(),
-            key="entry_date"
-        )
-
-        food_name = st.text_input("Food name")
-
-        price = st.number_input(
-            "Price per item (Rs.)",
-            min_value=0.0,
-            value=10.0,
-            step=1.0
-        )
-
-        prepared = st.number_input(
-            "Prepared quantity",
-            min_value=0,
-            value=10,
-            step=1
-        )
-
-        sold = st.number_input(
-            "Sold quantity",
-            min_value=0,
-            value=0,
-            step=1
-        )
-
-        submitted = st.form_submit_button("Save record")
-
-    if submitted:
-        if not food_name.strip():
-            st.error("Enter a food name.")
-        elif entry_date > date.today():
-            st.error("Record date cannot be in the future.")
-        elif sold > prepared:
-            st.error("Sold quantity cannot exceed prepared quantity.")
-        else:
-            new_record = make_record(
-                food_name, price, prepared, sold,
-                entry_date.isoformat()
-            )
-
-            try:
-                save_records(records + [new_record])
-            except (OSError, ValueError, OverflowError) as error:
-                st.error(f"Could not save record: {error}")
-            else:
-                reset_actions()
-                st.session_state.message = (
-                    f"Record saved for {entry_date.isoformat()}!"
-                )
-                st.rerun()
-
-    st.subheader("All saved records")
-
-    search_text = st.text_input(
-        "Search food name",
-        placeholder="Type Tea, Poha, Idli...",
-        key="food_search",
-        on_change=reset_actions
-    ).strip().casefold()
-
-    visible_records = [
-        (index, record)
-        for index, record in enumerate(records)
-        if search_text in record["food"].strip().casefold()
-    ]
-
-    st.caption(
-        f"Showing {len(visible_records)} of {len(records)} records. "
-        "Search filters this list only."
+    st.markdown("### 📊 Quick Summary")
+    st.metric("Total Records", len(records))
+    st.metric(
+        "Total Revenue",
+        f"₹{sum(get_sales(r) for r in records):,.2f}"
     )
 
+    st.divider()
+    st.caption("Smart Canteen Tracker | Version 2.0")
+
+
+# =========================================================
+# HEADER
+# =========================================================
+
+st.markdown("""
+<div class="hero">
+    <div class="hero-tag">CANTEEN MANAGEMENT SYSTEM</div>
+    <h1>🍽️ Smart Canteen Tracker</h1>
+    <p>Manage food sales, monitor leftovers and make smarter food preparation decisions.</p>
+    <p style="margin-top:13px; color:#a5b4fc; font-weight:700;">
+        Developed by Sanket
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# DASHBOARD METRICS
+# =========================================================
+
+total_revenue = sum(get_sales(r) for r in records)
+total_sold = sum(int(r["sold"]) for r in records)
+total_leftover = sum(get_leftover(r) for r in records)
+
+m1, m2, m3, m4 = st.columns(4)
+
+metrics = [
+    (m1, "💰", "Total Revenue", f"₹{total_revenue:,.2f}"),
+    (m2, "🛒", "Items Sold", f"{total_sold:,}"),
+    (m3, "🍱", "Leftover Food", f"{total_leftover:,}"),
+    (m4, "📋", "Total Records", f"{len(records):,}")
+]
+
+for column, icon, label, value in metrics:
+    with column:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-icon">{icon}</div>
+            <div class="metric-label">{label}</div>
+            <div class="metric-value">{value}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+
+# =========================================================
+# MAIN TABS
+# =========================================================
+
+tab_records, tab_reports, tab_demand, tab_backup = st.tabs([
+    "🧾 Records",
+    "📊 Reports",
+    "🔮 Demand",
+    "💾 Backup"
+])
+
+
+# =========================================================
+# RECORDS TAB
+# =========================================================
+
+with tab_records:
+
+    st.markdown('<div class="section-heading">➕ Add Food Record</div>',
+                unsafe_allow_html=True)
+
+    with st.form("add_record_form", clear_on_submit=True):
+        col1, col2 = st.columns(2)
+
+        with col1:
+            new_date = st.date_input("Record Date", value=date.today())
+            new_food = st.text_input("Food Name", placeholder="Example: Veg Thali")
+
+        with col2:
+            new_price = st.number_input(
+                "Price per Item (₹)", min_value=0.0,
+                value=50.0, step=5.0
+            )
+            new_prepared = st.number_input(
+                "Quantity Prepared", min_value=0,
+                value=10, step=1
+            )
+
+        new_sold = st.number_input(
+            "Quantity Sold", min_value=0,
+            value=0, step=1
+        )
+
+        submitted = st.form_submit_button(
+            "➕ Add Record",
+            use_container_width=True
+        )
+
+        if submitted:
+            if not new_food.strip():
+                st.error("Please enter a food name.")
+            elif new_sold > new_prepared:
+                st.error("Sold quantity cannot exceed prepared quantity.")
+            else:
+                records.append(
+                    make_record(
+                        new_date, new_food, new_price,
+                        new_prepared, new_sold
+                    )
+                )
+                save_records(records)
+                st.success("Record added successfully!")
+                st.rerun()
+
+    st.divider()
+
+    st.markdown('<div class="section-heading">🔍 Search Records</div>',
+                unsafe_allow_html=True)
+
+    search = st.text_input(
+        "Search by food name",
+        placeholder="Type food name..."
+    )
+
+    filtered = [
+        (index, record)
+        for index, record in enumerate(records)
+        if search.lower() in record["food"].lower()
+    ]
+
+    st.caption(f"Showing {len(filtered)} record(s)")
+
+    if not filtered:
+        st.info("No records found. Add a new food record above.")
+    else:
+        for index, record in filtered:
+            with st.container(border=True):
+                left, middle, right = st.columns([3, 2, 2])
+
+                with left:
+                    st.markdown(f"### 🍛 {record['food']}")
+                    st.caption(f"📅 {record['date']}")
+
+                with middle:
+                    st.write(f"**Price:** ₹{record['price']:.2f}")
+                    st.write(f"**Prepared:** {record['prepared']}")
+                    st.write(f"**Sold:** {record['sold']}")
+
+                with right:
+                    st.write(f"**Leftover:** {get_leftover(record)}")
+                    st.write(f"**Revenue:** ₹{get_sales(record):,.2f}")
+
+                    edit_col, delete_col = st.columns(2)
+
+                    with edit_col:
+                        if st.button("✏️ Edit", key=f"edit_{index}"):
+                            st.session_state.editing_index = index
+                            st.session_state.delete_index = None
+                            st.rerun()
+
+                    with delete_col:
+                        if st.button("🗑️ Delete", key=f"delete_{index}"):
+                            st.session_state.delete_index = index
+                            st.session_state.editing_index = None
+                            st.rerun()
+
+    # EDIT FORM
+
+    if st.session_state.editing_index is not None:
+        index = st.session_state.editing_index
+
+        if index < len(records):
+            old = records[index]
+
+            st.divider()
+            st.markdown("### ✏️ Edit Food Record")
+
+            with st.form("edit_record_form"):
+                try:
+                    old_date = date.fromisoformat(old["date"])
+                except Exception:
+                    old_date = date.today()
+
+                edit_date = st.date_input("Date", value=old_date)
+                edit_food = st.text_input("Food Name", value=old["food"])
+                edit_price = st.number_input(
+                    "Price (₹)", min_value=0.0,
+                    value=float(old["price"]), step=5.0
+                )
+                edit_prepared = st.number_input(
+                    "Prepared", min_value=0,
+                    value=int(old["prepared"]), step=1
+                )
+                edit_sold = st.number_input(
+                    "Sold", min_value=0,
+                    value=int(old["sold"]), step=1
+                )
+
+                save_button = st.form_submit_button(
+                    "💾 Save Changes",
+                    use_container_width=True
+                )
+
+                if save_button:
+                    if not edit_food.strip():
+                        st.error("Food name cannot be empty.")
+                    elif edit_sold > edit_prepared:
+                        st.error("Sold quantity cannot exceed prepared quantity.")
+                    else:
+                        records[index] = make_record(
+                            edit_date, edit_food, edit_price,
+                            edit_prepared, edit_sold
+                        )
+                        save_records(records)
+                        st.session_state.editing_index = None
+                        st.success("Record updated successfully!")
+                        st.rerun()
+
+            if st.button("Cancel Editing"):
+                st.session_state.editing_index = None
+                st.rerun()
+
+    # DELETE CONFIRMATION
+
+    if st.session_state.delete_index is not None:
+        index = st.session_state.delete_index
+
+        if index < len(records):
+            st.warning(
+                f"Are you sure you want to delete "
+                f"{records[index]['food']}?"
+            )
+
+            confirm_col, cancel_col = st.columns(2)
+
+            with confirm_col:
+                if st.button("Yes, Delete", type="primary"):
+                    records.pop(index)
+                    save_records(records)
+                    st.session_state.delete_index = None
+                    st.success("Record deleted.")
+                    st.rerun()
+
+            with cancel_col:
+                if st.button("Cancel Delete"):
+                    st.session_state.delete_index = None
+                    st.rerun()
+
+
+# =========================================================
+# REPORTS TAB
+# =========================================================
+
+with tab_reports:
+
+    st.markdown('<div class="section-heading">📊 Sales Reports</div>',
+                unsafe_allow_html=True)
+
     if not records:
-        st.info("No records yet. Add your first food item.")
-    elif not visible_records:
-        st.info("No matching food. Clear the search to see all records.")
+        st.info("Add records to see reports and charts.")
+    else:
+        df = to_dataframe(records)
+        df["Date"] = pd.to_datetime(df["Date"]).dt.date
 
-    if visible_records:
-        widths = [2, 2, 1, 1, 1, 1, 1.5, 1, 1]
+        min_date = min(df["Date"])
+        max_date = max(df["Date"])
 
-        headings = [
-            "Date", "Food", "Price", "Prepared",
-            "Sold", "Leftover", "Sales", "Edit", "Delete"
-        ]
+        selected_date = st.date_input(
+            "Select Report Date",
+            value=max_date,
+            min_value=min_date,
+            max_value=max_date
+        )
 
-        for column, heading in zip(st.columns(widths), headings):
-            column.write(f"**{heading}**")
+        daily = df[df["Date"] == selected_date]
+
+        st.markdown("### 📅 Daily Performance")
+
+        a, b, c = st.columns(3)
+
+        a.metric(
+            "Daily Revenue",
+            f"₹{daily['Revenue'].sum():,.2f}"
+        )
+        b.metric(
+            "Items Sold",
+            int(daily["Sold"].sum())
+        )
+        c.metric(
+            "Leftover Items",
+            int(daily["Leftover"].sum())
+        )
+
+        if daily.empty:
+            st.info("No records found for this date.")
+        else:
+            st.dataframe(
+                daily,
+                use_container_width=True,
+                hide_index=True
+            )
 
         st.divider()
 
-        for index, record in visible_records:
-            columns = st.columns(widths)
+        st.markdown("### 📈 Food Performance")
 
-            columns[0].write(record.get("date", "Old record"))
-            columns[1].write(record["food"])
-
-            record_price = record.get("price")
-            columns[2].write(
-                f"{record_price:.2f}"
-                if record_price is not None else "—"
-            )
-
-            columns[3].write(
-                record.get(
-                    "prepared", record["sold"] + record["leftover"]
-                )
-            )
-
-            columns[4].write(record["sold"])
-            columns[5].write(record["leftover"])
-            columns[6].write(f"Rs. {record['sales']:.2f}")
-
-            with columns[7]:
-                if st.button("Edit", key=f"edit_{index}"):
-                    reset_actions()
-                    st.session_state.edit_index = index
-                    st.session_state.edit_version += 1
-                    st.rerun()
-
-            with columns[8]:
-                if st.button("Delete", key=f"delete_{index}"):
-                    reset_actions()
-                    st.session_state.pending_delete = index
-                    st.rerun()
-
-            if st.session_state.edit_index == index:
-                old_prepared = record.get(
-                    "prepared", record["sold"] + record["leftover"]
-                )
-
-                old_price = record.get("price")
-                if old_price is None:
-                    old_price = (
-                        record["sales"] / record["sold"]
-                        if record["sold"] else 0.0
-                    )
-
-                st.info(
-                    "Edit this record. Its original date stays the same."
-                )
-
-                form_key = (
-                    f"edit_form_{index}_"
-                    f"{st.session_state.edit_version}"
-                )
-
-                with st.form(form_key):
-                    edited_food = st.text_input(
-                        "Food name",
-                        value=record["food"]
-                    )
-
-                    edited_price = st.number_input(
-                        "Price per item (Rs.)",
-                        min_value=0.0,
-                        value=float(old_price),
-                        step=1.0
-                    )
-
-                    edited_prepared = st.number_input(
-                        "Prepared quantity",
-                        min_value=0,
-                        value=int(old_prepared),
-                        step=1
-                    )
-
-                    edited_sold = st.number_input(
-                        "Sold quantity",
-                        min_value=0,
-                        value=int(record["sold"]),
-                        step=1
-                    )
-
-                    save_column, cancel_column = st.columns(2)
-
-                    with save_column:
-                        save_edit = st.form_submit_button("Save changes")
-
-                    with cancel_column:
-                        cancel_edit = st.form_submit_button("Cancel")
-
-                if cancel_edit:
-                    reset_actions()
-                    st.rerun()
-
-                if save_edit:
-                    if not edited_food.strip():
-                        st.error("Enter a food name.")
-                    elif edited_sold > edited_prepared:
-                        st.error(
-                            "Sold quantity cannot exceed prepared quantity."
-                        )
-                    else:
-                        edited_record = make_record(
-                            edited_food,
-                            edited_price,
-                            edited_prepared,
-                            edited_sold,
-                            record.get("date")
-                        )
-
-                        updated_records = records.copy()
-                        updated_records[index] = edited_record
-
-                        try:
-                            save_records(updated_records)
-                        except (OSError, ValueError, OverflowError) as error:
-                            st.error(f"Could not update record: {error}")
-                        else:
-                            reset_actions()
-                            st.session_state.message = "Record updated!"
-                            st.rerun()
-
-            if st.session_state.pending_delete == index:
-                st.warning(
-                    f"Delete {record['food']} | "
-                    f"Sold: {record['sold']} | "
-                    f"Sales: Rs. {record['sales']:.2f}?"
-                )
-
-                confirm_column, cancel_column = st.columns(2)
-
-                with confirm_column:
-                    confirm_delete = st.button(
-                        "Confirm delete",
-                        key=f"confirm_{index}"
-                    )
-
-                with cancel_column:
-                    cancel_delete = st.button(
-                        "Cancel",
-                        key=f"cancel_delete_{index}"
-                    )
-
-                if cancel_delete:
-                    reset_actions()
-                    st.rerun()
-
-                if confirm_delete:
-                    remaining_records = (
-                        records[:index] + records[index + 1:]
-                    )
-
-                    try:
-                        save_records(remaining_records)
-                    except (OSError, ValueError, OverflowError) as error:
-                        st.error(f"Could not delete record: {error}")
-                    else:
-                        reset_actions()
-                        st.session_state.message = "Record deleted!"
-                        st.rerun()
-
-            st.divider()
-
-    total_sales = sum(record["sales"] for record in records)
-    st.metric("Total saved sales — all records", f"Rs. {total_sales:.2f}")
-    st.caption("Records are saved locally on this laptop.")
-
-
-# REPORTS TAB
-with reports_tab:
-    st.subheader("📅 Daily Sales Report")
-
-    selected_date = st.date_input(
-        "Select report date",
-        value=date.today(),
-        key="report_date"
-    )
-
-    daily_records = [
-        record for record in records
-        if record.get("date") == selected_date.isoformat()
-    ]
-
-    if daily_records:
-        sales_column, sold_column, leftover_column = st.columns(3)
-
-        sales_column.metric(
-            "Daily sales",
-            f"Rs. {sum(r['sales'] for r in daily_records):.2f}"
+        food_sales = (
+            df.groupby("Food")["Revenue"]
+            .sum()
+            .sort_values(ascending=False)
         )
 
-        sold_column.metric(
-            "Items sold",
-            sum(r["sold"] for r in daily_records)
+        st.bar_chart(food_sales)
+
+        st.markdown("### 📉 Daily Revenue Trend")
+
+        daily_sales = (
+            df.groupby("Date")["Revenue"]
+            .sum()
+            .sort_index()
         )
 
-        leftover_column.metric(
-            "Leftover quantity",
-            sum(r["leftover"] for r in daily_records)
+        st.line_chart(daily_sales)
+
+        st.markdown("### 🍱 Leftover Analysis")
+
+        leftover_by_food = (
+            df.groupby("Food")["Leftover"]
+            .sum()
+            .sort_values(ascending=False)
         )
 
-        st.dataframe([
-            {
-                "Food": record["food"],
-                "Prepared": record.get(
-                    "prepared", record["sold"] + record["leftover"]
+        st.bar_chart(leftover_by_food)
+
+        st.divider()
+
+        st.markdown("### 📥 Export Reports")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.download_button(
+                "⬇️ Download Selected Day CSV",
+                data=create_csv(
+                    daily.to_dict(orient="records")
+                    if not daily.empty else []
                 ),
-                "Sold": record["sold"],
-                "Leftover": record["leftover"],
-                "Sales": record["sales"]
-            }
-            for record in daily_records
-        ])
-
-        st.download_button(
-            label="Download selected day's CSV",
-            data=create_csv(daily_records),
-            file_name=f"canteen-daily-{selected_date.isoformat()}.csv",
-            mime="text/csv",
-            key="download_daily_report"
-        )
-    else:
-        st.info("No records found for the selected date.")
-
-    st.caption(
-        "Old records without a date are excluded from daily reports."
-    )
-
-    st.divider()
-    st.subheader("📥 Export All Records")
-
-    if records:
-        st.download_button(
-            label="Download all records as CSV",
-            data=create_csv(records),
-            file_name=f"canteen-records-{date.today().isoformat()}.csv",
-            mime="text/csv",
-            key="download_all_records"
-        )
-    else:
-        st.info("Add records before exporting.")
-
-    st.caption(
-        "The charts below use all saved records, "
-        "regardless of the selected report date."
-    )
-
-    st.divider()
-    st.subheader("📊 Food Performance")
-
-    food_totals = {}
-
-    for record in records:
-        food_name = record["food"].strip()
-        food_key = food_name.casefold()
-
-        if food_key not in food_totals:
-            food_totals[food_key] = {
-                "Food": food_name,
-                "Sold": 0,
-                "Leftover": 0
-            }
-
-        food_totals[food_key]["Sold"] += record["sold"]
-        food_totals[food_key]["Leftover"] += record["leftover"]
-
-    if food_totals:
-        chart_rows = list(food_totals.values())
-
-        st.bar_chart(
-            chart_rows,
-            x="Food",
-            y=["Sold", "Leftover"],
-            stack=False
-        )
-        st.dataframe(chart_rows)
-    else:
-        st.info("Add records to see food performance.")
-
-    st.divider()
-    st.subheader("📈 Daily Sales Trend")
-
-    sales_by_date = {}
-
-    for record in records:
-        record_date = record.get("date")
-
-        if not record_date:
-            continue
-
-        sales_by_date[record_date] = (
-            sales_by_date.get(record_date, 0) + record["sales"]
-        )
-
-    if sales_by_date:
-        trend_rows = [
-            {
-                "Date": date.fromisoformat(record_date),
-                "Sales": total
-            }
-            for record_date, total in sorted(sales_by_date.items())
-        ]
-
-        st.line_chart(
-            trend_rows,
-            x="Date",
-            y="Sales"
-        )
-
-        st.dataframe(trend_rows)
-
-        if len(trend_rows) == 1:
-            st.info(
-                "Only one dated day is available. "
-                "Add records on more days to see a trend."
-            )
-    else:
-        st.info("No dated records available.")
-
-    st.caption(
-        "Undated records are excluded. "
-        "Missing dates are not treated as zero-sales days."
-    )
-
-    st.divider()
-    st.subheader("🍽️ Leftover Analysis")
-
-    leftover_totals = {}
-
-    for record in records:
-        food_name = record["food"].strip()
-        food_key = food_name.casefold()
-
-        if food_key not in leftover_totals:
-            leftover_totals[food_key] = {
-                "Food": food_name,
-                "Prepared": 0,
-                "Leftover": 0
-            }
-
-        leftover_totals[food_key]["Prepared"] += record.get(
-            "prepared", record["sold"] + record["leftover"]
-        )
-
-        leftover_totals[food_key]["Leftover"] += record["leftover"]
-
-    if leftover_totals:
-        leftover_rows = []
-
-        for totals in leftover_totals.values():
-            prepared_total = totals["Prepared"]
-            leftover_total = totals["Leftover"]
-
-            percentage = (
-                leftover_total / prepared_total * 100
-                if prepared_total > 0
-                else None
+                file_name=f"canteen_report_{selected_date}.csv",
+                mime="text/csv",
+                use_container_width=True
             )
 
-            leftover_rows.append({
-                "Food": totals["Food"],
-                "Prepared": prepared_total,
-                "Leftover": leftover_total,
-                "Leftover (%)": (
-                    round(percentage, 2)
-                    if percentage is not None else None
-                )
-            })
-
-        st.dataframe(leftover_rows)
-
-        total_prepared = sum(
-            item["Prepared"] for item in leftover_totals.values()
-        )
-
-        total_leftover = sum(
-            item["Leftover"] for item in leftover_totals.values()
-        )
-
-        if total_prepared > 0:
-            overall_percentage = (
-                total_leftover / total_prepared * 100
+        with col2:
+            st.download_button(
+                "⬇️ Download All Records CSV",
+                data=create_csv(records),
+                file_name="smart_canteen_all_records.csv",
+                mime="text/csv",
+                use_container_width=True
             )
 
-            st.metric(
-                "Overall leftover percentage",
-                f"{overall_percentage:.1f}%"
-            )
-        else:
-            st.info(
-                "Percentage needs a prepared quantity greater than zero."
-            )
+
+# =========================================================
+# DEMAND PREDICTION TAB
+# =========================================================
+
+with tab_demand:
+
+    st.markdown('<div class="section-heading">🔮 Food Demand Estimation</div>',
+                unsafe_allow_html=True)
+
+    st.write(
+        "Estimate how much food to prepare using recent sales history."
+    )
+
+    if not records:
+        st.info("Add food records to calculate demand.")
     else:
-        st.info("Add records to see leftover analysis.")
+        df = to_dataframe(records)
+        df["Date"] = pd.to_datetime(df["Date"]).dt.date
 
-    st.caption(
-        "Leftover means unsold food, not necessarily discarded food."
-    )
+        food_options = sorted(df["Food"].unique().tolist())
 
-
-# DEMAND TAB
-with demand_tab:
-    st.subheader("📊 Food Demand Estimation")
-
-    st.caption(
-        "Uses up to 7 recent recorded days before today. "
-        "Today's sales are excluded."
-    )
-
-    food_history = {}
-
-    for record in records:
-        record_date = record.get("date")
-
-        if not record_date:
-            continue
-
-        try:
-            sales_date = date.fromisoformat(record_date)
-        except (TypeError, ValueError):
-            continue
-
-        if sales_date >= date.today():
-            continue
-
-        food_name = record["food"].strip()
-        food_key = food_name.casefold()
-
-        if food_key not in food_history:
-            food_history[food_key] = {
-                "name": food_name,
-                "daily_sales": {}
-            }
-
-        daily_sales = food_history[food_key]["daily_sales"]
-
-        daily_sales[sales_date] = (
-            daily_sales.get(sales_date, 0) + record["sold"]
+        selected_food = st.selectbox(
+            "Select Food Item",
+            food_options
         )
 
-    if food_history:
-        buffer_percent = st.slider(
-            "Extra preparation buffer (%)",
+        buffer = st.slider(
+            "Extra Preparation Buffer (%)",
             min_value=0,
-            max_value=30,
+            max_value=50,
             value=10,
             step=5
         )
 
-        estimates = []
+        today = date.today()
+        recent_start = today - timedelta(days=7)
 
-        for food_key in sorted(food_history):
-            history = food_history[food_key]
-            daily_sales = history["daily_sales"]
-            recent_dates = sorted(daily_sales, reverse=True)[:7]
+        food_history = df[
+            (df["Food"] == selected_food) &
+            (df["Date"] >= recent_start) &
+            (df["Date"] < today)
+        ]
 
-            average_sold = (
-                sum(daily_sales[day] for day in recent_dates)
-                / len(recent_dates)
+        if food_history.empty:
+            st.warning(
+                "No sales history found in the last 7 days before today. "
+                "Add recent dated records for this food item."
+            )
+        else:
+            average_demand = food_history["Sold"].mean()
+            estimated = round(
+                average_demand * (1 + buffer / 100)
             )
 
-            suggested_quantity = math.ceil(
-                average_sold * (1 + buffer_percent / 100)
+            st.markdown("### 🎯 Demand Estimate")
+
+            x, y, z = st.columns(3)
+
+            x.metric(
+                "Average Daily Sales",
+                f"{average_demand:.1f}"
             )
 
-            estimates.append({
-                "Food": history["name"],
-                "Recorded days used": len(recent_dates),
-                "Average sold per recorded day": round(average_sold, 2),
-                "Suggested preparation": suggested_quantity
-            })
+            y.metric(
+                "Extra Buffer",
+                f"{buffer}%"
+            )
 
-        st.dataframe(estimates)
+            z.metric(
+                "Suggested Preparation",
+                f"{estimated} items"
+            )
 
-        st.info(
-            "This is an average-based estimate, not AI prediction. "
-            "Missing dates are not counted as zero-sales days. "
-            "Sales may underestimate demand when food sells out."
-        )
+            st.success(
+                f"Suggested preparation for {selected_food}: "
+                f"{estimated} items."
+            )
 
-        st.caption(
-            "One recorded day gives a weak estimate. "
-            "Collect more daily records before relying on suggestions."
-        )
-    else:
-        st.info("No dated records from before today are available.")
+            st.markdown("### 📊 Recent Sales History")
+
+            history_chart = (
+                food_history.groupby("Date")["Sold"]
+                .sum()
+                .sort_index()
+            )
+
+            st.bar_chart(history_chart)
+
+            st.caption(
+                "This is a simple average-based estimate, not a "
+                "machine-learning prediction."
+            )
 
 
+# =========================================================
 # BACKUP TAB
-with backup_tab:
-    st.subheader("💾 Download Data Backup")
+# =========================================================
 
-    backup_data = json.dumps(
+with tab_backup:
+
+    st.markdown('<div class="section-heading">💾 Data Backup & Restore</div>',
+                unsafe_allow_html=True)
+
+    st.write(
+        "Download your records as a JSON backup or restore them later."
+    )
+
+    backup_json = json.dumps(
         records,
         indent=4,
-        ensure_ascii=False,
-        allow_nan=False
-    ).encode("utf-8")
+        ensure_ascii=False
+    )
 
     st.download_button(
-        label="Download JSON backup",
-        data=backup_data,
-        file_name=f"canteen-backup-{date.today().isoformat()}.json",
+        "⬇️ Download JSON Backup",
+        data=backup_json,
+        file_name="smart_canteen_backup.json",
         mime="application/json",
-        key="download_json_backup"
+        use_container_width=True
     )
-
-    st.caption("Keep this backup to restore your records later.")
 
     st.divider()
-    st.subheader("Restore JSON Backup")
 
-    uploaded_backup = st.file_uploader(
-        "Choose your canteen JSON backup",
-        type=["json"],
-        key="restore_backup_file"
+    st.markdown("### 📤 Restore Backup")
+
+    uploaded_file = st.file_uploader(
+        "Upload a JSON backup file",
+        type=["json"]
     )
 
-    if uploaded_backup is not None:
+    if uploaded_file is not None:
         try:
-            backup_records = json.loads(
-                uploaded_backup.getvalue().decode("utf-8-sig")
+            backup_data = json.load(uploaded_file)
+            validate_records(backup_data)
+
+            st.success(
+                f"Valid backup found: {len(backup_data)} records."
             )
 
-            validate_records(backup_records)
-
-        except (ValueError, UnicodeError, OverflowError) as error:
-            st.error(f"Invalid backup: {error}")
-
-        else:
-            st.info(
-                f"Current records: {len(records)} | "
-                f"Backup records: {len(backup_records)}"
+            confirm_restore = st.checkbox(
+                "I understand that restoring will replace my current records."
             )
 
-            st.warning(
-                "Restore replaces all current records with this backup."
-            )
+            if st.button(
+                "🔄 Restore Backup",
+                disabled=not confirm_restore,
+                use_container_width=True
+            ):
+                st.session_state.records = backup_data
+                save_records(backup_data)
+                st.session_state.editing_index = None
+                st.session_state.delete_index = None
+                st.success("Backup restored successfully!")
+                st.rerun()
 
-            with st.form("restore_confirmation"):
-                confirmed = st.checkbox(
-                    "I have downloaded my current backup "
-                    "and want to replace the records."
-                )
+        except Exception as error:
+            st.error(f"Invalid backup file: {error}")
 
-                restore_clicked = st.form_submit_button(
-                    "Restore backup"
-                )
 
-            if restore_clicked:
-                if not confirmed:
-                    st.warning("Tick the confirmation checkbox first.")
-                else:
-                    try:
-                        save_records(backup_records)
-                    except (OSError, ValueError, OverflowError) as error:
-                        st.error(f"Could not restore backup: {error}")
-                    else:
-                        reset_actions()
-                        st.session_state.message = (
-                            "Backup restored successfully!"
-                        )
-                        st.rerun()
+# =========================================================
+# FOOTER
+# =========================================================
+
+st.divider()
+
+st.markdown("""
+<div style="text-align:center; padding:15px 0; color:#94a3b8;">
+    <div style="font-size:20px;">🍽️</div>
+    <b style="color:#e2e8f0;">Smart Canteen Tracker</b>
+    <p style="font-size:12px; margin-top:5px;">
+        Designed & Developed by Sanket | Python + Streamlit
+    </p>
+</div>
+""", unsafe_allow_html=True)
